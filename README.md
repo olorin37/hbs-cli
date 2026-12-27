@@ -35,6 +35,15 @@ Where `<properties file>` can be ether YAML or JSON (as YAML parser is a
 JSON parser too) and `<template file>` is handlebars template. Template
 is generated on standard output.
 
+Use `hbs-cli --env data.yaml template.hbs` to access environment variables
+as strings, for example `{{env.USER}}`. Use `--env=build` for a different
+name such as `{{build.USER}}`. The properties file must contain an object,
+and an existing property with the chosen name will never be overwritten.
+
+Only use this option with trusted templates and partials. It makes all
+Unicode environment variables, including any secrets, available to them.
+Without the flag the environment is not added to the template data.
+
 To see more options call `hbs-cli --help`.
 
 Building

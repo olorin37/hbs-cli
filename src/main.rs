@@ -36,6 +36,11 @@ struct Cli {
     /// Those templates can be used as partials.
     register_glob: Option<String>,
 
+    /// Make the environment available to the template under NAME (default: env).
+    #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
+          default_missing_value = "env", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+    env: Option<String>,
+
     #[arg(short, long)]
     /// Make error output verbose.
     verbose: bool,
@@ -66,7 +71,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
 
     let propsfile = File::open(opt.propsfile)?;
-    let data: Value = serde_yaml::from_reader(propsfile)?;
+    let mut data: Value = serde_yaml::from_reader(propsfile)?;
+    if let Some(name) = opt.env {
+        let props = data
+            .as_mapping_mut()
+            .ok_or("--env requires a properties file with an object at the root")?;
+        if props.contains_key(name.as_str()) {
+            return Err(format!(
+                "Property '{name}' already exists. Use --env=NAME to choose another name."
+            )
+            .into());
+        }
+        let vars = std::env::vars_os()
+            .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        props.insert(Value::String(name), serde_yaml::to_value(vars)?);
+    }
     let template = fs::read_to_string(opt.template)?;
 
     let text = reg.render_template(&template, &data)?;
